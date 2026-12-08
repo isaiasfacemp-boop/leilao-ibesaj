@@ -150,6 +150,7 @@
   /* LISTA / TABELA */
   .table-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
   .table-wrap{overflow-x:auto}
+  #lista-tabela th:nth-child(2), #lista-tabela td:nth-child(2){display:none} /* Cód. Barras escondido na tela */
   table{width:100%;border-collapse:collapse}
   th{padding:11px 14px;font-size:11px;font-weight:700;color:var(--text2);text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface);position:sticky;top:0}
   td{padding:11px 14px;font-size:13px;border-bottom:1px solid rgba(46,51,71,.4);vertical-align:middle}
@@ -516,6 +517,7 @@
         <option value="">Pagamento (todos)</option>
         <option value="SIM">Pago</option>
         <option value="NAO">Pendente</option>
+        <option value="SEM_FORMA">⚠️ Pago sem forma registrada</option>
       </select>
       <button class="btn" onclick="abrirModalNovo()">➕ Novo Lote</button>
       <button class="btn-outline no-print" onclick="imprimirLista()">🖨️ Imprimir lista</button>
@@ -1636,7 +1638,11 @@ function renderLista() {
       }
     }
     if (statusF && l.status !== statusF) return false;
-    if (pagoF && l.pago !== pagoF) return false;
+    if (pagoF === 'SEM_FORMA') {
+      if (l.status !== 'ARREMATADO' || l.pago !== 'SIM') return false;
+      const splits = parseFormaPgtoSalva(l.formaPgto, l.valorArrematado);
+      if (splits.length > 0) return false;
+    } else if (pagoF && l.pago !== pagoF) return false;
     return true;
   });
 
@@ -2580,6 +2586,21 @@ function renderCartoes() {
       <div class="campo">${l.valorArrematado ? fmtMoney(l.valorArrematado) : ''}</div>
       <div class="campo-label">ARREMATANTE</div>
       <div class="campo">${escapeHtml(l.comprador||'')}</div>
+      <div class="campo-label" style="margin-top:8px">FORMA DE PAGAMENTO</div>
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid #ccc;border-radius:6px;padding:7px 4px;flex:1;justify-content:center">
+          <span style="font-size:18px;line-height:1">💵</span>
+          <span style="font-size:9px;font-weight:800;letter-spacing:.3px">DINHEIRO</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid #ccc;border-radius:6px;padding:7px 4px;flex:1;justify-content:center">
+          <img src="data:image/png;base64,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" style="width:20px;height:20px;object-fit:contain">
+          <span style="font-size:9px;font-weight:800;letter-spacing:.3px">PIX</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid #ccc;border-radius:6px;padding:7px 4px;flex:1;justify-content:center">
+          <span style="font-size:18px;line-height:1">💳</span>
+          <span style="font-size:9px;font-weight:800;letter-spacing:.3px">CARTÃO</span>
+        </div>
+      </div>
     </div>`).join('');
 }
 
